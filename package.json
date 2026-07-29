@@ -1,0 +1,16 @@
+{
+  "name": "digital-restaurant-system",
+  "version": "1.0.0",
+  "description": "Blockchain-based Digital Restaurant Ordering & Loyalty Points System (Ethereum, Solidity, Hardhat)",
+  "scripts": {
+    "compile": "hardhat compile",
+    "deploy": "hardhat run scripts/deploy.js --network sepolia",
+    "interact": "hardhat run scripts/interact.js --network sepolia"
+  },
+  "devDependencies": {
+    "@nomicfoundation/hardhat-toolbox": "^4.0.0",
+    "hardhat": "^2.19.0",
+    "dotenv": "^16.3.1",
+    "http-server": "^14.1.1"
+  }
+}

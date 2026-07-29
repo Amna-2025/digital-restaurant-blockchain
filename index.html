@@ -1,0 +1,329 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Digital Restaurant — Blockchain Ordering System</title>
+<script src="https://cdn.jsdelivr.net/npm/ethers@5.7.2/dist/ethers.umd.min.js"></script>
+<style>
+  :root {
+    --primary: #c1440e;
+    --primary-dark: #9c3609;
+    --bg: #fdf6ee;
+    --card: #ffffff;
+    --text: #2b1d12;
+    --muted: #7a6a58;
+    --border: #e8dcc9;
+    --success: #2e7d32;
+    --warning: #b8860b;
+    --danger: #b3261e;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: "Segoe UI", Roboto, Arial, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    padding: 24px;
+  }
+  .container { max-width: 780px; margin: 0 auto; }
+  header { text-align: center; margin-bottom: 28px; }
+  header h1 { font-size: 28px; margin-bottom: 4px; }
+  header p { color: var(--muted); margin: 0; }
+  .wallet-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 14px 18px;
+    margin-bottom: 24px;
+  }
+  .status-dot {
+    display: inline-block;
+    width: 9px;
+    height: 9px;
+    border-radius: 50%;
+    background: #ccc;
+    margin-right: 8px;
+  }
+  .status-dot.connected { background: var(--success); }
+  #walletAddr { font-size: 13px; color: var(--muted); }
+  button {
+    cursor: pointer;
+    border: none;
+    border-radius: 8px;
+    padding: 10px 16px;
+    font-size: 14px;
+    font-weight: 600;
+    background: var(--primary);
+    color: white;
+    transition: background 0.15s ease;
+  }
+  button:hover { background: var(--primary-dark); }
+  button:disabled { background: #ccc; cursor: not-allowed; }
+  .card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    padding: 20px;
+    margin-bottom: 20px;
+  }
+  .card h2 {
+    font-size: 17px;
+    margin: 0 0 14px 0;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .card h2 .badge {
+    font-size: 11px;
+    background: #fbe9dd;
+    color: var(--primary-dark);
+    padding: 2px 8px;
+    border-radius: 20px;
+    font-weight: 600;
+  }
+  label { display: block; font-size: 13px; color: var(--muted); margin: 10px 0 4px; }
+  input {
+    width: 100%;
+    padding: 10px 12px;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    font-size: 14px;
+    background: #fffdfa;
+  }
+  input:focus { outline: 2px solid var(--primary); }
+  .row { display: flex; gap: 10px; }
+  .row > div { flex: 1; }
+  .actions { margin-top: 14px; display: flex; gap: 10px; flex-wrap: wrap; }
+  .btn-secondary { background: #efe4d4; color: var(--primary-dark); }
+  .btn-secondary:hover { background: #e3d3ba; }
+  .btn-danger { background: var(--danger); }
+  .btn-danger:hover { background: #8f1c15; }
+  .result-box {
+    margin-top: 14px;
+    padding: 12px 14px;
+    border-radius: 8px;
+    font-size: 13.5px;
+    line-height: 1.6;
+    white-space: pre-wrap;
+    word-break: break-all;
+    display: none;
+  }
+  .result-box.show { display: block; }
+  .result-box.ok { background: #eaf5ea; color: var(--success); border: 1px solid #c9e6c9; }
+  .result-box.err { background: #fbebea; color: var(--danger); border: 1px solid #f3c9c6; }
+  .result-box.info { background: #fbf3e6; color: var(--warning); border: 1px solid #f0dfb8; }
+  footer { text-align: center; color: var(--muted); font-size: 12px; margin-top: 30px; }
+</style>
+</head>
+<body>
+<div class="container">
+
+  <header>
+    <h1>🍽️ Digital Restaurant</h1>
+    <p>Blockchain-based ordering &amp; loyalty system — Ethereum Sepolia Testnet</p>
+  </header>
+
+  <div class="wallet-bar">
+    <div>
+      <span class="status-dot" id="statusDot"></span>
+      <span id="walletAddr">Wallet not connected</span>
+    </div>
+    <button id="connectBtn" onclick="connectWallet()">Connect MetaMask</button>
+  </div>
+
+  <!-- PLACE ORDER (owner only) -->
+  <div class="card">
+    <h2>Place Order <span class="badge">Restaurant Staff</span></h2>
+    <div class="row">
+      <div>
+        <label>Customer Name</label>
+        <input type="text" id="custName" placeholder="e.g. Ali Raza">
+      </div>
+      <div>
+        <label>Item Name</label>
+        <input type="text" id="itemName" placeholder="e.g. Chicken Biryani">
+      </div>
+    </div>
+    <label>Price (ETH)</label>
+    <input type="text" id="priceEth" placeholder="e.g. 0.005">
+    <div class="actions">
+      <button onclick="placeOrder()">Place Order</button>
+    </div>
+    <div class="result-box" id="placeResult"></div>
+  </div>
+
+  <!-- VIEW / MANAGE ORDER -->
+  <div class="card">
+    <h2>View / Manage Order <span class="badge">Anyone can view</span></h2>
+    <label>Order ID</label>
+    <input type="text" id="orderIdInput" placeholder="0x...">
+    <div class="actions">
+      <button onclick="viewOrder()">View Order</button>
+      <button class="btn-secondary" onclick="completeOrder()">Mark Completed</button>
+      <button class="btn-danger" onclick="cancelOrder()">Cancel Order</button>
+    </div>
+    <div class="result-box" id="viewResult"></div>
+  </div>
+
+  <!-- LOYALTY POINTS -->
+  <div class="card">
+    <h2>Loyalty Points <span class="badge">Per Wallet</span></h2>
+    <label>Wallet Address</label>
+    <input type="text" id="loyaltyAddr" placeholder="0x... (leave blank to use connected wallet)">
+    <div class="actions">
+      <button onclick="checkLoyalty()">Check Points</button>
+    </div>
+    <div class="result-box" id="loyaltyResult"></div>
+  </div>
+
+  <footer>Contract: <span id="contractAddrLabel"></span></footer>
+</div>
+
+<script>
+  // 🔧 Replace with your deployed contract address
+  const contractAddress = "0x1449250a14f5a04c5b9ea09c9Bd98B1a96A6B7a8";
+
+  const abi = [
+    "function placeOrder(string _customerName, string _itemName, uint256 _price) returns (bytes32)",
+    "function viewOrder(bytes32 _orderId) view returns (string customerName, string itemName, uint256 price, uint256 timestamp, uint8 status)",
+    "function completeOrder(bytes32 _orderId)",
+    "function cancelOrder(bytes32 _orderId)",
+    "function loyaltyPoints(address) view returns (uint256)"
+  ];
+
+  const statusNames = ["Placed", "Completed", "Cancelled"];
+
+  let provider, signer, contract, connectedAddress;
+
+  document.getElementById("contractAddrLabel").innerText = contractAddress;
+
+  async function connectWallet() {
+    if (!window.ethereum) {
+      alert("MetaMask install karein");
+      return;
+    }
+    provider = new ethers.providers.Web3Provider(window.ethereum);
+    await provider.send("eth_requestAccounts", []);
+    signer = provider.getSigner();
+    contract = new ethers.Contract(contractAddress, abi, signer);
+    connectedAddress = await signer.getAddress();
+
+    document.getElementById("walletAddr").innerText =
+      "Connected: " + connectedAddress.slice(0, 6) + "..." + connectedAddress.slice(-4);
+    document.getElementById("statusDot").classList.add("connected");
+    document.getElementById("connectBtn").innerText = "Connected";
+    document.getElementById("connectBtn").disabled = true;
+  }
+
+  function showResult(boxId, message, type) {
+    const box = document.getElementById(boxId);
+    box.innerText = message;
+    box.className = "result-box show " + type;
+  }
+
+  function requireWallet() {
+    if (!contract) {
+      alert("Pehle MetaMask connect karein");
+      return false;
+    }
+    return true;
+  }
+
+  async function placeOrder() {
+    if (!requireWallet()) return;
+    const name = document.getElementById("custName").value.trim();
+    const item = document.getElementById("itemName").value.trim();
+    const priceEth = document.getElementById("priceEth").value.trim();
+
+    if (!name || !item || !priceEth) {
+      showResult("placeResult", "Sab fields bharein.", "err");
+      return;
+    }
+
+    try {
+      showResult("placeResult", "Transaction bhej rahe hain, MetaMask mein confirm karein...", "info");
+      const priceWei = ethers.utils.parseEther(priceEth);
+      const tx = await contract.placeOrder(name, item, priceWei);
+      const receipt = await tx.wait();
+      const orderId = receipt.logs[0].topics[1];
+
+      showResult(
+        "placeResult",
+        "Order placed!\nOrder ID: " + orderId + "\nTransaction: " + receipt.hash,
+        "ok"
+      );
+      document.getElementById("orderIdInput").value = orderId;
+    } catch (err) {
+      showResult("placeResult", "Error: " + (err.reason || err.message), "err");
+    }
+  }
+
+  async function viewOrder() {
+    if (!requireWallet()) return;
+    const id = document.getElementById("orderIdInput").value.trim();
+    if (!id) { showResult("viewResult", "Order ID daalein.", "err"); return; }
+
+    try {
+      const result = await contract.viewOrder(id);
+      const statusName = statusNames[result[4]] || "Unknown";
+      showResult(
+        "viewResult",
+        "Customer: " + result[0] +
+        "\nItem: " + result[1] +
+        "\nPrice: " + ethers.utils.formatEther(result[2]) + " ETH" +
+        "\nStatus: " + statusName,
+        "ok"
+      );
+    } catch (err) {
+      showResult("viewResult", "Error: " + (err.reason || err.message), "err");
+    }
+  }
+
+  async function completeOrder() {
+    if (!requireWallet()) return;
+    const id = document.getElementById("orderIdInput").value.trim();
+    if (!id) { showResult("viewResult", "Order ID daalein.", "err"); return; }
+
+    try {
+      showResult("viewResult", "Confirm karein MetaMask mein...", "info");
+      const tx = await contract.completeOrder(id);
+      await tx.wait();
+      showResult("viewResult", "Order marked as Completed.", "ok");
+    } catch (err) {
+      showResult("viewResult", "Error: " + (err.reason || err.message), "err");
+    }
+  }
+
+  async function cancelOrder() {
+    if (!requireWallet()) return;
+    const id = document.getElementById("orderIdInput").value.trim();
+    if (!id) { showResult("viewResult", "Order ID daalein.", "err"); return; }
+
+    try {
+      showResult("viewResult", "Confirm karein MetaMask mein...", "info");
+      const tx = await contract.cancelOrder(id);
+      await tx.wait();
+      showResult("viewResult", "Order Cancelled.", "ok");
+    } catch (err) {
+      showResult("viewResult", "Error: " + (err.reason || err.message), "err");
+    }
+  }
+
+  async function checkLoyalty() {
+    if (!requireWallet()) return;
+    let addr = document.getElementById("loyaltyAddr").value.trim();
+    if (!addr) addr = connectedAddress;
+
+    try {
+      const points = await contract.loyaltyPoints(addr);
+      showResult("loyaltyResult", "Loyalty Points: " + points.toString(), "ok");
+    } catch (err) {
+      showResult("loyaltyResult", "Error: " + (err.reason || err.message), "err");
+    }
+  }
+</script>
+</body>
+</html>
